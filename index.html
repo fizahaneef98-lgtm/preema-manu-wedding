@@ -61,6 +61,16 @@ body:not(.locked) #dots{opacity:1}
 #dots button::before{content:"";width:5px;height:5px;border-radius:50%;border:1px solid rgba(255,255,255,.75);transition:.4s}
 #dots button.on::before{background:var(--white);height:16px;border-radius:4px}
 
+/* ---------- music button ---------- */
+#music{position:fixed;left:14px;bottom:14px;z-index:45;width:46px;height:46px;border-radius:50%;border:1px solid rgba(255,255,255,.75);background:rgba(28,24,24,.6);backdrop-filter:blur(6px);cursor:pointer;display:flex;align-items:center;justify-content:center;gap:3px;padding:0;opacity:0;pointer-events:none;transition:opacity .8s 1.6s,transform .2s}
+body.opened #music{opacity:1;pointer-events:auto}
+#music:active{transform:scale(.92)}
+#music i{width:3px;height:16px;background:#fff;border-radius:2px;transform-origin:center;transform:scaleY(.25);transition:transform .3s}
+#music.on i{animation:eq 1s ease-in-out infinite}
+#music.on i:nth-child(2){animation-delay:-.35s}#music.on i:nth-child(3){animation-delay:-.7s}#music.on i:nth-child(4){animation-delay:-.15s}
+@keyframes eq{0%,100%{transform:scaleY(.3)}50%{transform:scaleY(1)}}
+#music:not(.on)::after{content:"";position:absolute;width:30px;height:1px;background:#fff;rotate:-45deg}
+
 /* ---------- opening cover ---------- */
 #opening{position:fixed;inset:0;z-index:50;cursor:pointer;perspective:1600px;overflow:hidden;background:var(--ink)}
 .door{position:absolute;top:0;bottom:0;width:50%;overflow:hidden;transition:transform 1.8s cubic-bezier(.7,0,.2,1),opacity 1.8s;background:var(--ink)}
@@ -243,6 +253,8 @@ h3{font-weight:600;font-size:1.7rem;letter-spacing:.04em}
 <canvas id="fx" aria-hidden="true"></canvas>
 <div id="bar" aria-hidden="true"></div>
 <nav id="dots" aria-label="Sections"></nav>
+<audio id="song" src="music.mp3" loop preload="auto"></audio>
+<button id="music" type="button" aria-label="Turn music off" aria-pressed="true" title="Music"><i></i><i></i><i></i><i></i></button>
 
 <!-- OPENING COVER -->
 <div id="opening" role="button" tabindex="0" aria-label="Touch to open invitation">
@@ -456,11 +468,25 @@ if (!calm){
   document.addEventListener('visibilitychange', () => { if (!document.hidden) requestAnimationFrame(frame); });
 }
 
+/* ---------- music: starts when the cover is opened ---------- */
+const song = $('#song'), mBtn = $('#music');
+let wantMusic = true, fadeT = 0;
+function showMusic(on){ mBtn.classList.toggle('on', on); mBtn.setAttribute('aria-pressed', on); mBtn.setAttribute('aria-label', on ? 'Turn music off' : 'Turn music on'); }
+function playSong(){
+  wantMusic = true; clearInterval(fadeT); song.volume = 0;
+  const p = song.play();
+  if (p) p.then(() => { showMusic(true); fadeT = setInterval(() => { song.volume = Math.min(.7, song.volume + .035); if (song.volume >= .7) clearInterval(fadeT); }, 120); })
+          .catch(() => showMusic(false));
+}
+function stopSong(){ wantMusic = false; clearInterval(fadeT); song.pause(); showMusic(false); }
+mBtn.addEventListener('click', () => song.paused ? playSong() : stopSong());
+document.addEventListener('visibilitychange', () => { if (document.hidden) song.pause(); else if (wantMusic && document.body.classList.contains('opened')) song.play().catch(() => showMusic(false)); });
+
 /* ---------- opening ---------- */
 const op = $('#opening');
 function openInv(e){
   if (op.classList.contains('go')) return;
-  op.classList.add('go'); document.body.classList.remove('locked'); scrollTo(0, 0);
+  op.classList.add('go'); document.body.classList.remove('locked'); document.body.classList.add('opened'); scrollTo(0, 0); playSong();
   const x = e && e.clientX ? e.clientX : innerWidth / 2, y = e && e.clientY ? e.clientY : innerHeight / 2;
   burst(x, y, 36); setTimeout(() => burst(innerWidth / 2, innerHeight * .45, 30), 500);
   setTimeout(startReveals, 600);
@@ -471,7 +497,7 @@ op.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' '){ e
 
 /* a heart wherever a guest taps */
 document.addEventListener('pointerdown', e => {
-  if (document.body.classList.contains('locked') || e.target.closest('a,button,#lb,#opening')) return;
+  if (document.body.classList.contains('locked') || e.target.closest('a,button,#lb,#opening,#music')) return;
   burst(e.clientX, e.clientY, 7);
 });
 
